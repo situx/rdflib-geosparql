@@ -997,8 +997,7 @@ class GeometryAccessors:
     @staticmethod
     def isCollection(a: Literal) -> Literal:
         thegeom, thegeomsrs = LiteralUtils.processLiteralTypeToGeom(a)
-        return Literal(str(thegeom.geom_type) == "GeometryCollection" or str(thegeom.geom_type).startswith("Multi"),
-                       datatype=XSD.boolean)
+        return Literal(str(thegeom.geom_type) == "GeometryCollection" or str(thegeom.geom_type).startswith("Multi"),datatype=XSD.boolean)
 
     ## Implements <a target="_blank" href="http://www.opengis.net/def/function/geosparql/isClosed">geof:isClosed</a>: Calculates whether a geometry literal represents a closed geometry.
     #  @param a The geometry literal
@@ -1247,8 +1246,7 @@ class GeometryAccessors:
     @staticmethod
     def startPoint(a: Literal) -> Literal:
         thegeom, thegeomsrs = LiteralUtils.processLiteralTypeToGeom(a)
-        return LiteralUtils.processGeomToLiteral(shapely.Point(shapely.get_coordinates(thegeom)[0]), a.datatype,
-                                                 thegeomsrs)
+        return LiteralUtils.processGeomToLiteral(shapely.Point(shapely.get_coordinates(thegeom)[0]), a.datatype,thegeomsrs)
 
     ## Retrieves the X coordinate of a Point geometry.
     #  @param a The geometry literal.
@@ -1602,6 +1600,13 @@ class GeometryModifiers:
         thegeom, thegeomsrs = LiteralUtils.processLiteralTypeToGeom(a)
         return GeometryModifiers.addPoint(a, b, Literal(shapely.get_num_points(thegeom) - 1, datatype=XSD.integer))
 
+    @staticmethod
+    def curveToLine(a:Literal) -> Literal:
+        thegeom, thegeomsrs = LiteralUtils.processLiteralTypeToGeom(a)
+        if "Polygon" in thegeom.geom_type:
+            return LiteralUtils.processGeomToLiteral(shapely.LineString(shapely.get_coordinates(thegeom)),a.datatype, thegeomsrs)
+        raise ValueError("The function geof:curveToLine is only supported for Polygon geometries")
+
     ## Extrudes a geometry to a fixed Z value.
     #  @param a The geometry literal
     #  @param The extrusion value
@@ -1609,8 +1614,7 @@ class GeometryModifiers:
     @staticmethod
     def extrude(a: Literal, extrudeval: Literal) -> Literal:
         thegeom, thegeomsrs = LiteralUtils.processLiteralTypeToGeom(a)
-        return LiteralUtils.processGeomToLiteral(shapely.force_3d(shapely.force_2d(thegeom), extrudeval), a.datatype,
-                                                 thegeomsrs)
+        return LiteralUtils.processGeomToLiteral(shapely.force_3d(shapely.force_2d(thegeom), extrudeval), a.datatype, thegeomsrs)
 
     ## Flips the XY coordinates included in the given geometry
     #  @param a The geometry literal
@@ -1618,8 +1622,7 @@ class GeometryModifiers:
     @staticmethod
     def flipXY(a: Literal) -> Literal:
         thegeom, thegeomsrs = LiteralUtils.processLiteralTypeToGeom(a)
-        return LiteralUtils.processGeomToLiteral(shapely.ops.transform(lambda x, y: (y, x), thegeom), a.datatype,
-                                                 thegeomsrs)
+        return LiteralUtils.processGeomToLiteral(shapely.ops.transform(lambda x, y: (y, x), thegeom), a.datatype, thegeomsrs)
 
     ## Removes Z coordinates from the given geometry to make it twodimensional
     #  @param a The geometry literal
@@ -1797,6 +1800,7 @@ class GeometryProcessing:
     #  @param a The geometry literal.
     #  @param radius The radius of the buffer to create.
     #  @returns The buffer as a geometry <a target="_blank" href="http://www.w3.org/TR/rdf-concepts/#section-Graph-Literal">Literal</a>
+    @staticmethod
     def metricBuffer(a: Literal, radius: Literal) -> Literal:
         thegeom, thegeomsrs = LiteralUtils.processLiteralTypeToGeom(a)
         normgeom = Transformers.transformToSRS(thegeom, thegeomsrs, 3857)
@@ -1894,6 +1898,7 @@ class GeometryTransformations:
     ## Calculates s triangulation using the constrained delaunay algorithm.
     #  @param a The geometry literal
     #  @returns The constrained delaunay triangulation result as a geometry literal in the format and CRS of the input geometry
+    @staticmethod
     def constrainedDelaunay(a: Literal) -> Literal:
         thegeom, thegeomsrs = LiteralUtils.processLiteralTypeToGeom(a)
         return LiteralUtils.processGeomToLiteral(shapely.constrained_delaunay_triangles(thegeom), a.datatype,
@@ -1902,6 +1907,7 @@ class GeometryTransformations:
     ## Calculates a delaunay triangulation on a given geometry.
     #  @param a The geometry literal
     #  @returns The delaunay triangulation result as a geometry literal in the format and CRS of the input geometry
+    @staticmethod
     def delaunayTriangles(a: Literal) -> Literal:
         thegeom, thegeomsrs = LiteralUtils.processLiteralTypeToGeom(a)
         return LiteralUtils.processGeomToLiteral(shapely.delaunay_triangles(thegeom), a.datatype, thegeomsrs)
@@ -1947,10 +1953,10 @@ class GeometryTransformations:
     @staticmethod
     def transform(a: Literal, srsIRI: Literal) -> Literal:
         thegeom, thegeomsrs = LiteralUtils.processLiteralTypeToGeom(a)
-        print("TRANSFORM FUNCTION")
+        #print("TRANSFORM FUNCTION")
         geom = Transformers.transformToSRS(thegeom, thegeomsrs, srsIRI)
-        print("GEOM: " + str(geom))
-        print("AS LITERAL: " + str(LiteralUtils.processGeomToLiteral(geom, a.datatype, srsIRI)))
+        #print("GEOM: " + str(geom))
+        #print("AS LITERAL: " + str(LiteralUtils.processGeomToLiteral(geom, a.datatype, srsIRI)))
         if thegeom is not None and thegeomsrs is not None:
             return LiteralUtils.processGeomToLiteral(Transformers.transformToSRS(thegeom, thegeomsrs, srsIRI),
                                                      a.datatype, srsIRI)
@@ -2042,6 +2048,7 @@ class GeometryRelations:
             return Literal(rox > 0 and roy > 0 and geom1maxZ < geom2minZ, datatype=XSD.boolean)
         raise ValueError("At least one of the input geometries are not valid or not in 3D")
 
+
     ## Calculates whether the first 3D geometry is above the 3D second geometry.
     #  @param a The first geometry literal
     #  @param b The second geometry literal
@@ -2107,6 +2114,38 @@ class GeometryRelations:
                                     Handling3D.maxZ(geoms[1]))
                 return Literal(rox > 0 and roz > 0 and geom1bounds[3] < geom2bounds[1], datatype=XSD.boolean)
         raise ValueError("At least one of the input geometries are not valid or 3D")
+
+
+    ## Calculates whether the first 3D geometry is under the 3D second geometry, i.e. is below and touches it.
+    #  @param a The first geometry literal
+    #  @param b The second geometry literal
+    #  @returns A <a target="_blank" href="http://www.w3.org/2001/XMLSchema#boolean">xsd:boolean</a> <a target="_blank" href="http://www.w3.org/TR/rdf-concepts/#section-Graph-Literal">Literal</a> indicating whether the first geometry is below the second geometry
+    @staticmethod
+    def under(a: Literal, b:Literal) -> Literal:
+        geoms = list(zip(*LiteralUtils.processLiteralsToGeom([a, b], normalize=True)))[0]
+        if geoms[0] is not None and geoms[1] is not None:
+            if Handling3D.is3D(geoms[0]) and Handling3D.is3D(geoms[1]):
+                if geoms[0] is not None and geoms[1] is not None:
+                    # geom[0].maxY<geom[1].minY
+                    geom1bounds = shapely.total_bounds(geoms[0])
+                    geom2bounds = shapely.total_bounds(geoms[1])
+                    rox = range_overlap(geom1bounds[0], geom1bounds[2], geom2bounds[0], geom2bounds[2])
+                    roz = range_overlap(Handling3D.minZ(geoms[0]), Handling3D.maxZ(geoms[0]), Handling3D.minZ(geoms[1]),
+                                        Handling3D.maxZ(geoms[1]))
+                    return Literal(rox > 0 and roz > 0 and geom1bounds[3]==geom2bounds[1], datatype=XSD.boolean)
+            else:
+                #geom[0].maxY<geom[1].minY
+                geom1bounds=shapely.total_bounds(geoms[0])
+                geom2bounds=shapely.total_bounds(geoms[1])
+                ro=range_overlap(geom1bounds[0],geom1bounds[2],geom2bounds[0],geom2bounds[2])
+                #print(geom1bounds)
+                #print(geom2bounds)
+                #print(ro)
+                #print(str(geom1bounds[3])+" < "+str(geom2bounds[1])+" = "+str(geom1bounds[3]<geom2bounds[1]))
+                #print("GEOM1 BELOW GEOM2? "+str(ro>0 and geom1bounds[3]<geom2bounds[1]))
+                return Literal(ro>0 and geom1bounds[3]==geom2bounds[1], datatype=XSD.boolean)
+        raise ValueError("At least one of the input geometries are not valid")
+
 
     ## Implements <a target="_blank" href="http://www.opengis.net/def/function/geosparql/sfContains">geof:sfContains</a> <a target="_blank" href="http://www.opengis.net/def/function/geosparql/ehContains">geof:ehContains</a> <a target="_blank" href="http://www.opengis.net/def/function/geosparql/rcc8ntppi">geof:rcc8ntppi</a>: Calculates whether the first geometry contains the second geometry.
     #  @param a The first geometry literal
@@ -2208,6 +2247,7 @@ class GeometryRelations:
             return Literal(rox > 0 and roy > 0 and geom1minZ > geom2maxZ, datatype=XSD.boolean)
         raise ValueError("At least one of the input geometries are not valid or not in 3D")
 
+
     ## Implements <a target="_blank" href="http://www.opengis.net/def/function/geosparql/ehInside">geof:ehInside</a> <a target="_blank" href="http://www.opengis.net/def/function/geosparql/rcc8ntpp">geof:rcc8ntpp</a>: Calculates whether the first geometry is inside the second geometry.
     #  @param a The first geometry literal
     #  @param b The second geometry literal
@@ -2238,6 +2278,30 @@ class GeometryRelations:
         if geoms[0] is not None and geoms[1] is not None:
             print(trimesh.boolean.boolean_manifold(geoms, "intersection"))
             return Literal(trimesh.boolean.boolean_manifold(geoms, "intersection").volume > 0, datatype=XSD.boolean)
+
+    ## Calculates whether the first geometry is left adjacent of the second geometry, i.e. is left and touches it.
+    #  @param a The first geometry literal
+    #  @param b The second geometry literal
+    #  @returns A <a target="_blank" href="http://www.w3.org/2001/XMLSchema#boolean">xsd:boolean</a> <a target="_blank" href="http://www.w3.org/TR/rdf-concepts/#section-Graph-Literal">Literal</a> indicating whether the first geometry is below the second geometry
+    @staticmethod
+    def leftAdjacentTo(a: Literal, b:Literal) -> Literal:
+        geoms = list(zip(*LiteralUtils.processLiteralsToGeom([a, b], normalize=True)))[0]
+        if geoms[0] is not None and geoms[1] is not None:
+            if Handling3D.is3D(geoms[0]) and Handling3D.is3D(geoms[1]):
+                geom1bounds = shapely.total_bounds(geoms[0])
+                geom2bounds = shapely.total_bounds(geoms[1])
+                roy = range_overlap(geom1bounds[1], geom1bounds[3], geom2bounds[1], geom2bounds[3])
+                roz = range_overlap(Handling3D.minZ(geoms[0]), Handling3D.maxZ(geoms[0]), Handling3D.minZ(geoms[1]),
+                                    Handling3D.maxZ(geoms[1]))
+                return Literal(
+                    roy > 0 and roz > 0 and shapely.total_bounds(geoms[0])[2] == shapely.total_bounds(geoms[1])[0],
+                    datatype=XSD.boolean)
+            else:
+                geom1bounds = shapely.total_bounds(geoms[0])
+                geom2bounds = shapely.total_bounds(geoms[1])
+                ro = range_overlap(geom1bounds[1], geom1bounds[3], geom2bounds[1], geom2bounds[3])
+                return Literal(ro > 0 and geom1bounds[2] == geom2bounds[0], datatype=XSD.boolean)
+        raise ValueError("At least one of the input geometries are not valid")
 
     ## Calculates whether the first geometry is left of the second geometry.
     #  @param a The first geometry literal
@@ -2282,6 +2346,42 @@ class GeometryRelations:
                 datatype=XSD.boolean)
         raise ValueError("At least one of the input geometries is not valid or not 3D")
 
+    ## Calculates whether the first geometry is behind the second geometry and touches it.
+    #  @param a The first geometry literal
+    #  @param b The second geometry literal
+    #  @returns A <a target="_blank" href="http://www.w3.org/2001/XMLSchema#boolean">xsd:boolean</a> <a target="_blank" href="http://www.w3.org/TR/rdf-concepts/#section-Graph-Literal">Literal</a> indicating whether the first geometry is behind the second geometry
+    @staticmethod
+    def meetBehind(a: Literal, b: Literal) -> Literal:
+        geoms = list(zip(*LiteralUtils.processLiteralsToGeom([a, b], normalize=True)))[0]
+        if geoms[0] is not None and geoms[1] is not None and Handling3D.is3D(geoms[0]) and Handling3D.is3D(geoms[1]):
+            # geom[0].maxZ<geom[1].minZ
+            geom1bounds = shapely.total_bounds(geoms[0])
+            geom2bounds = shapely.total_bounds(geoms[1])
+            rox = range_overlap(geom1bounds[0], geom1bounds[2], geom2bounds[0], geom2bounds[2])
+            roy = range_overlap(geom1bounds[1], geom1bounds[3], geom2bounds[1], geom2bounds[3])
+            geom1maxZ = Handling3D.maxZ(geoms[0])
+            geom2minZ = Handling3D.minZ(geoms[1])
+            return Literal(rox > 0 and roy > 0 and geom1maxZ == geom2minZ, datatype=XSD.boolean)
+        raise ValueError("At least one of the input geometries are not valid or not in 3D")
+
+    ## Calculates whether the first geometry is in front of the second geometry and touches it.
+    #  @param a The first geometry literal
+    #  @param b The second geometry literal
+    #  @returns A <a target="_blank" href="http://www.w3.org/2001/XMLSchema#boolean">xsd:boolean</a> <a target="_blank" href="http://www.w3.org/TR/rdf-concepts/#section-Graph-Literal">Literal</a> indicating whether the first geometry is in front of the second geometry
+    @staticmethod
+    def meetInFrontOf(a: Literal, b: Literal) -> Literal:
+        geoms = list(zip(*LiteralUtils.processLiteralsToGeom([a, b], normalize=True)))[0]
+        if geoms[0] is not None and geoms[1] is not None and Handling3D.is3D(geoms[0]) and Handling3D.is3D(geoms[1]):
+            # geom[0].minZ>geom[1].maxZ
+            geom1bounds = shapely.total_bounds(geoms[0])
+            geom2bounds = shapely.total_bounds(geoms[1])
+            rox = range_overlap(geom1bounds[0], geom1bounds[2], geom2bounds[0], geom2bounds[2])
+            roy = range_overlap(geom1bounds[1], geom1bounds[3], geom2bounds[1], geom2bounds[3])
+            geom1minZ = Handling3D.minZ(geoms[0])
+            geom2maxZ = Handling3D.maxZ(geoms[1])
+            return Literal(rox > 0 and roy > 0 and geom1minZ == geom2maxZ, datatype=XSD.boolean)
+        raise ValueError("At least one of the input geometries are not valid or not in 3D")
+
     ## Calculates whether the first geometry is within a given distance to the second geometry. The distance is interpreted as meters.
     #  @param a The first geometry literal
     #  @param b The second geometry literal
@@ -2293,6 +2393,53 @@ class GeometryRelations:
         if isinstance(d, Literal) and d.datatype == XSD.double:
             distance = float(str(d))
             return Literal(shapely.dwithin(geoms[0], geoms[1], distance), datatype=XSD.boolean)
+
+    ## Calculates whether the first 3D geometry is on top of the 3D second geometry, i.e. is above and touches it.
+    #  @param a The first geometry literal
+    #  @param b The second geometry literal
+    #  @returns A <a target="_blank" href="http://www.w3.org/2001/XMLSchema#boolean">xsd:boolean</a> <a target="_blank" href="http://www.w3.org/TR/rdf-concepts/#section-Graph-Literal">Literal</a> indicating whether the first geometry is below the second geometry
+    @staticmethod
+    def onTopOf(a: Literal, b:Literal) -> Literal:
+        geoms = list(zip(*LiteralUtils.processLiteralsToGeom([a, b], normalize=True)))[0]
+        if geoms[0] is not None and geoms[1] is not None:
+            if Handling3D.is3D(geoms[0]) and Handling3D.is3D(geoms[1]):
+                # geom[0].maxY>geom[1].minY and
+                geom1bounds = shapely.total_bounds(geoms[0])
+                geom2bounds = shapely.total_bounds(geoms[1])
+                rox = range_overlap(geom1bounds[0], geom1bounds[2], geom2bounds[0], geom2bounds[2])
+                roz = range_overlap(Handling3D.minZ(geoms[0]), Handling3D.maxZ(geoms[0]), Handling3D.minZ(geoms[1]),
+                                    Handling3D.maxZ(geoms[1]))
+                return Literal(rox > 0 and roz > 0 and geom1bounds[3]==geom2bounds[1], datatype=XSD.boolean)
+            else:
+                geom1bounds = shapely.total_bounds(geoms[0])
+                geom2bounds = shapely.total_bounds(geoms[1])
+                ro = range_overlap(geom1bounds[0], geom1bounds[2], geom2bounds[0], geom2bounds[2])
+                return Literal(ro > 0 and geom1bounds[3]==geom2bounds[1], datatype=XSD.boolean)
+        raise ValueError("At least one of the input geometries are not valid")
+
+    ## Calculates whether the first geometry is left adjacent of the second geometry, i.e. is left and touches it.
+    #  @param a The first geometry literal
+    #  @param b The second geometry literal
+    #  @returns A <a target="_blank" href="http://www.w3.org/2001/XMLSchema#boolean">xsd:boolean</a> <a target="_blank" href="http://www.w3.org/TR/rdf-concepts/#section-Graph-Literal">Literal</a> indicating whether the first geometry is below the second geometry
+    @staticmethod
+    def leftAdjacentTo(a: Literal, b:Literal) -> Literal:
+        geoms = list(zip(*LiteralUtils.processLiteralsToGeom([a, b], normalize=True)))[0]
+        if geoms[0] is not None and geoms[1] is not None:
+            if Handling3D.is3D(geoms[0]) and Handling3D.is3D(geoms[1]):
+                geom1bounds = shapely.total_bounds(geoms[0])
+                geom2bounds = shapely.total_bounds(geoms[1])
+                roy = range_overlap(geom1bounds[1], geom1bounds[3], geom2bounds[1], geom2bounds[3])
+                roz = range_overlap(Handling3D.minZ(geoms[0]), Handling3D.maxZ(geoms[0]), Handling3D.minZ(geoms[1]),
+                                    Handling3D.maxZ(geoms[1]))
+                return Literal(
+                    roy > 0 and roz > 0 and shapely.total_bounds(geoms[0])[2] == shapely.total_bounds(geoms[1])[0],
+                    datatype=XSD.boolean)
+            else:
+                geom1bounds = shapely.total_bounds(geoms[0])
+                geom2bounds = shapely.total_bounds(geoms[1])
+                ro = range_overlap(geom1bounds[1], geom1bounds[3], geom2bounds[1], geom2bounds[3])
+                return Literal(ro > 0 and geom1bounds[2] == geom2bounds[0], datatype=XSD.boolean)
+        raise ValueError("At least one of the input geometries are not valid")
 
     ## Implements <a target="_blank" href="http://www.opengis.net/def/function/geosparql/sfOverlaps">geof:sfOverlaps</a> <a target="_blank" href="http://www.opengis.net/def/function/geosparql/ehOverlap">geof:ehOverlap</a> <a target="_blank" href="http://www.opengis.net/def/function/geosparql/rcc8po">geof:rcc8po</a>: Calculates whether the two input geometries overlap.
     #  @param a The first geometry literal
@@ -2331,6 +2478,33 @@ class GeometryRelations:
         geoms = list(zip(*LiteralUtils.processLiteralsToGeom([a, b], normalize=True)))[0]
         if geoms[0] is not None and geoms[1] is not None:
             return Literal(shapely.relate_pattern(geoms[0], geoms[1], str(matrix)), datatype=XSD.boolean)
+
+    ## Calculates whether the first geometry is right adjacent of the second geometry, i.e. is right and touches it.
+    #  @param a The first geometry literal
+    #  @param b The second geometry literal
+    #  @returns A <a target="_blank" href="http://www.w3.org/2001/XMLSchema#boolean">xsd:boolean</a> <a target="_blank" href="http://www.w3.org/TR/rdf-concepts/#section-Graph-Literal">Literal</a> indicating whether the first geometry is below the second geometry
+    @staticmethod
+    def rightAdjacentTo(a: Literal, b:Literal) -> Literal:
+        geoms = list(zip(*LiteralUtils.processLiteralsToGeom([a, b], normalize=True)))[0]
+        if geoms[0] is not None and geoms[1] is not None:
+            if Handling3D.is3D(geoms[0]) and Handling3D.is3D(geoms[1]):
+                # geom[0].minX>geom[1].maxX
+                geom1bounds = shapely.total_bounds(geoms[0])
+                geom2bounds = shapely.total_bounds(geoms[1])
+                roy = range_overlap(geom1bounds[1], geom1bounds[3], geom2bounds[1], geom2bounds[3])
+                roz = range_overlap(Handling3D.minZ(geoms[0]), Handling3D.maxZ(geoms[0]), Handling3D.minZ(geoms[1]),
+                                    Handling3D.maxZ(geoms[1]))
+                return Literal(
+                    roy > 0 and roz > 0 and shapely.total_bounds(geoms[0])[0] == shapely.total_bounds(geoms[1])[2],
+                    datatype=XSD.boolean)
+            else:
+                # geom[0].minX>geom[1].maxX
+                geom1bounds = shapely.total_bounds(geoms[0])
+                geom2bounds = shapely.total_bounds(geoms[1])
+                ro = range_overlap(geom1bounds[1], geom1bounds[3], geom2bounds[1], geom2bounds[3])
+                return Literal(ro > 0 and shapely.total_bounds(geoms[0])[0] == shapely.total_bounds(geoms[1])[2],
+                               datatype=XSD.boolean)
+        raise ValueError("At least one of the input geometries are not valid")
 
     ## Calculates whether the first geometry is right of the second geometry.
     #  @param a The first geometry literal
@@ -2587,13 +2761,6 @@ def range_overlap(start1, end1, start2, end2):
     return res
 
 
-
-
-
-
-
-
-
 ## Retrieves the diagonal of the bounding box between the minimum coordinate and the maximum coordinate
 #  @param a The input geometry literal
 #  @returns The bounding diagonal
@@ -2606,46 +2773,11 @@ def boundingDiagonal(a: Literal) -> Literal:
         thebounds=thegeom.bounds
         return LiteralUtils.processGeomToLiteral(shapely.geometry.LineString([[thebounds[0],thebounds[1]],[thebounds[2],thebounds[3]]]), a.datatype, thegeomsrs)
 
-
-
-
-
-
-
-
 def clipByRect(a: Literal, b:Literal) -> Literal:
     geoms = list(zip(*LiteralUtils.processLiteralsToGeom([a, b], normalize=True)))[0]
     bounds=geoms[1].bounds
     clipped=shapely.clip_by_rect(geoms[0],bounds[0],bounds[1],bounds[2],bounds[3])
     return LiteralUtils.processGeomToLiteral(clipped, a.datatype, "")
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 ## Returns a point interpolated at a given distance on a line.
 #  @param a The geometry literal
@@ -2657,34 +2789,11 @@ def interpolatePoint(a: Literal, d: Literal) -> Literal:
     print(d.value)
     return LiteralUtils.processGeomToLiteral(shapely.line_interpolate_point(thegeom,float(str(d.value))), a.datatype)
 
-
-
-
-
-
-
-
-
-
 def maximumInscribedCircle(a: Literal) -> Literal:
     thegeom, thegeomsrs = LiteralUtils.processLiteralTypeToGeom(a)
     circdata=shapely.maximum_inscribed_circle(thegeom)
     thecircle=shapely.Point(shapely.get_coordinates(circdata)[0]).buffer(circdata.length)
     return LiteralUtils.processGeomToLiteral(thecircle, a.datatype)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 ## Retrieves the minimum clearance line of a geometry
 #  @param a The first geometry literal.
@@ -2693,21 +2802,6 @@ def minimumClearanceLine(a: Literal) -> Literal:
     thegeom, thegeomsrs = LiteralUtils.processLiteralTypeToGeom(a)
     # print(shapely.minimum_clearance_line(thegeom))
     return LiteralUtils.processGeomToLiteral(shapely.minimum_clearance_line(thegeom), a.datatype)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 def selfIntersections(a: Literal) -> Literal:
     thegeom, thegeomsrs = LiteralUtils.processLiteralTypeToGeom(a)
@@ -2827,6 +2921,7 @@ geosparql13 = {
     URIRef(GEOFEXT + "clipByRect"): clipByRect,
     URIRef(GEOFEXT + "closestPoint"): GeometryMeasurements.closestPoint,
     URIRef(GEOFEXT + "constrainedDelaunay"): GeometryTransformations.constrainedDelaunay,
+    URIRef(GEOFEXT + "curveToLine"): GeometryModifiers.curveToLine,
     URIRef(GEOFEXT + "delaunayTriangles"): GeometryTransformations.delaunayTriangles,
     URIRef(GEOFEXT + "difference3D"): GeometryProcessing.difference3D,
     URIRef(GEOFEXT + "endPoint"): GeometryAccessors.endPoint,
@@ -2854,6 +2949,7 @@ geosparql13 = {
     URIRef(GEOFEXT + "isTriangle"): GeometryAccessors.isTriangle,
     URIRef(GEOFEXT + "isValid"): GeometryAccessors.isValid,
     URIRef(GEOFEXT + "isValidTrajectory"): GeometryAccessors.isValidTrajectory,
+    URIRef(GEOFEXT + "leftAdjacentTo"): GeometryRelations.leftAdjacentTo,
     URIRef(GEOFEXT + "leftOf"): GeometryRelations.leftOf,
     URIRef(GEOFEXT + "leftOf3D"): GeometryRelations.leftOf3D,
     URIRef(GEOFEXT + "lineMerge"): GeometryProcessing.lineMerge,
@@ -2863,6 +2959,8 @@ geosparql13 = {
     URIRef(GEOFEXT + "maximumInscribedCircle"): maximumInscribedCircle,
     URIRef(GEOFEXT + "maxM"): GeometryAccessors.maxM,
     URIRef(GEOFEXT + "M"): GeometryAccessors.m,
+    URIRef(GEOFEXT + "meetBehind"): GeometryRelations.meetBehind,
+    URIRef(GEOFEXT + "meetInFrontOf"): GeometryRelations.meetBehind,
     URIRef(GEOFEXT + "metricWithinDistance"): GeometryRelations.metricWithinDistance,
     URIRef(GEOFEXT + "minM"): GeometryAccessors.minM,
     URIRef(GEOFEXT + "minimumBoundingRadius"): GeometryMeasurements.minimumBoundingRadius,
@@ -2873,6 +2971,7 @@ geosparql13 = {
     URIRef(GEOFEXT + "numInteriorRing"): GeometryAccessors.numInteriorRing,
     URIRef(GEOFEXT + "numPoints"): GeometryAccessors.numPoints,
     URIRef(GEOFEXT + "offsetCurve"): GeometryProcessing.offsetCurve,
+    URIRef(GEOFEXT + "onTopOf"): GeometryRelations.onTopOf,
     URIRef(GEOFEXT + "patchN"): GeometryAccessors.patchN,
     URIRef(GEOFEXT + "pointInsideCircle"): GeometryRelations.pointInsideCircle,
     URIRef(GEOFEXT + "pointN"): GeometryAccessors.pointN,
@@ -2881,6 +2980,7 @@ geosparql13 = {
     URIRef(GEOFEXT + "removePoint"): GeometryModifiers.removePoint,
     URIRef(GEOFEXT + "removeRepeatedPoints"): GeometryModifiers.removeRepeatedPoints,
     URIRef(GEOFEXT + "reverse"): GeometryModifiers.reverse,
+    URIRef(GEOFEXT + "rightAdjacentTo"): GeometryRelations.rightAdjacentTo,
     URIRef(GEOFEXT + "rightOf"): GeometryRelations.rightOf,
     URIRef(GEOFEXT + "rightOf3D"): GeometryRelations.rightOf3D,
     URIRef(GEOFEXT + "rotate"): GeometryTransformations.rotate,
@@ -2897,6 +2997,7 @@ geosparql13 = {
     URIRef(GEOFEXT + "startPoint"): GeometryAccessors.startPoint,
     URIRef(GEOFEXT + "transformCRS84"): GeometryTransformations.transformCRS84,
     URIRef(GEOFEXT + "translate"): GeometryTransformations.translate,
+    URIRef(GEOFEXT + "under"): GeometryRelations.under,
     URIRef(GEOFEXT + "voronoiLines"): GeometryTransformations.voronoiLines,
     URIRef(GEOFEXT + "voronoiPolygons"): GeometryTransformations.voronoiPolygons,
     URIRef(GEOFEXT + "withinDistance"): GeometryRelations.withinDistance,
